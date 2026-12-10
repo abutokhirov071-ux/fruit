@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Fruit Ninja — O'zbekcha Arkada O'yini</title>
+  <style>
+    :root {
+      --bg-dark: #140b07;
+      --panel-bg: rgba(24, 13, 8, 0.86);
+      --panel-border: rgba(255, 198, 102, 0.28);
+      --gold: #ffd166;
+      --orange: #ff7b00;
+      --red: #ff3b30;
+      --green: #38d399;
+      --text-main: #fff8ed;
+      --text-muted: #d7be9b;
+      --shadow-heavy: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      color: var(--text-main);
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+
+    .hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 16px 22px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-left {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .score-box {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      text-shadow: 0 4px 14px rgba(0, 0, 0, 0.8);
+    }
+
+    .score-value {
+      font-size: clamp(2.2rem, 5vw, 3.6rem);
+      font-weight: 900;
+      line-height: 1;
+      color: var(--gold);
+      letter-spacing: -0.02em;
+    }
+
+    .score-label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+    }
+
+    .best-box {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #ffe8b3;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .lives-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(18, 9, 5, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 8px 12px;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .life-icon {
+      font-size: 1.35rem;
+      transition: transform 0.25s ease, opacity 0.25s ease, filter 0.25s ease;
+      filter: drop-shadow(0 2px 6px rgba(255, 59, 48, 0.45));
+    }
+
+    .life-icon.lost {
+      opacity: 0.22;
+      transform: scale(0.78) rotate(-15deg);
+      filter: grayscale(1);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--text-main);
+      font-size: 1.2rem;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .icon-btn:hover {
+      transform: scale(1.07);
+      border-color: var(--gold);
+      background: rgba(45, 24, 14, 0.95);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(16, 8, 4, 0.38), rgba(8, 4, 2, 0.78));
+      backdrop-filter: blur(6px);
+      z-index: 20;
+      opacity: 1;
+      transition: opacity 0.28s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 28px;
+      padding: 32px 28px;
+      text-align: center;
+      box-shadow: var(--shadow-heavy);
+      transform: translateY(0) scale(1);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .overlay.hidden .card {
+      transform: translateY(14px) scale(0.96);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 123, 0, 0.16);
+      border: 1px solid rgba(255, 170, 51, 0.35);
+      color: #ffbe55;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .title {
+      font-size: clamp(2.2rem, 6vw, 3.1rem);
+      font-weight: 950;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      background: linear-gradient(135deg, #fff3c4 0%, #ffaa2b 48%, #ff4d2d 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      font-size: 0.98rem;
+      line-height: 1.55;
+      color: var(--text-muted);
+      margin-bottom: 22px;
+    }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .rule-item {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 12px 8px;
+    }
+
+    .rule-emoji {
+      font-size: 1.45rem;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .rule-text {
+      font-size: 0.78rem;
+      line-height: 1.35;
+      color: #f4e4cb;
+      font-weight: 600;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 15px 24px;
+      border: none;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #ff9900, #ff4518);
+      color: #ffffff;
+      font-size: 1.12rem;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 12px 28px rgba(255, 82, 24, 0.42);
+      transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.06);
+      box-shadow: 0 16px 34px rgba(255, 82, 24, 0.55);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    .stats-summary {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 18px 0 24px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 18px;
+      padding: 14px;
+    }
+
+    .stat-box .num {
+      font-size: 1.8rem;
+      font-weight: 900;
+      color: var(--gold);
+    }
+
+    .stat-box .lbl {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+      font-weight: 600;
+    }
+
+    .new-best-pill {
+      display: none;
+      margin: 0 auto 14px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 211, 153, 0.16);
+      border: 1px solid rgba(56, 211, 153, 0.45);
+      color: #6ef7c4;
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+
+    .new-best-pill.show {
+      display: inline-block;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(25, 14, 8, 0.92);
+      border: 1px solid var(--panel-border);
+      color: var(--gold);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 30;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 520px) {
+      .hud {
+        padding: 12px 14px;
+      }
+      .card {
+        padding: 24px 20px;
+        border-radius: 22px;
+      }
+      .rules-grid {
+        gap: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="hud">
+    <div class="hud-left">
+      <div class="score-box">
+        <span id="scoreValue" class="score-value">0</span>
+        <span class="score-label">Ball</span>
+      </div>
+      <div class="best-box">
+        <span>🏆 Rekord:</span>
+        <span id="bestValue">0</span>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <div id="livesBox" class="lives-box" aria-label="Jonlar">
+        <span class="life-icon" data-life="0">❤️</span>
+        <span class="life-icon" data-life="1">❤️</span>
+        <span class="life-icon" data-life="2">❤️</span>
+      </div>
+      <button id="pauseBtn" class="icon-btn" title="Pauza (P / Esc)" aria-label="Pauza">⏸</button>
+      <button id="soundBtn" class="icon-btn" title="Ovozni yoqish/o'chirish (M)" aria-label="Ovoz">🔊</button>
+    </div>
+  </div>
+
+  <!-- Boshlang'ich menyu -->
+  <div id="startOverlay" class="overlay">
+    <div class="card">
+      <div class="badge">⚔️ Arkada Kesish O'yini</div>
+      <h1 class="title">FRUIT NINJA</h1>
+      <p class="subtitle">
+        Mevalarni kesish uchun sichqonchani bosib torting yoki barmog‘ingiz bilan ekranda o‘tkazing. Bombalardan ehtiyot bo‘ling!
+      </p>
+      <div class="rules-grid">
+        <div class="rule-item">
+          <span class="rule-emoji">🍉🍊🍓</span>
+          <div class="rule-text">Kesing va ball yig‘ing</div>
+        </div>
+        <div class="rule-item">
+          <span class="rule-emoji">⚡3x+</span>
+          <div class="rule-text">Ketma-ket kesish = Kombo</div>
+        </div>
+        <div class="rule-item">
+          <span class="rule-emoji">💣💔</span>
+          <div class="rule-text">Bombaga tegmang, 3 jon</div>
+        </div>
+      </div>
+      <button id="startBtn" class="btn-primary">O‘YINNI BOSHLASH</button>
+    </div>
+  </div>
+
+  <!-- Pauza oynasi -->
+  <div id="pauseOverlay" class="overlay hidden">
+    <div class="card">
+      <div class="badge">⏸ To‘xtatildi</div>
+      <h2 class="title" style="font-size: 2.3rem;">PAUZA</h2>
+      <p class="subtitle">O‘yin vaqtincha to‘xtatildi. Davom etishga tayyormisiz?</p>
+      <button id="resumeBtn" class="btn-primary">DAVOM ETTIRISH</button>
+    </div>
+  </div>
+
+  <!-- O'yin tugadi oynasi -->
+  <div id="gameOverOverlay" class="overlay hidden">
+    <div class="card">
+      <div id="gameOverBadge" class="badge">💥 O‘YIN TUGADI</div>
+      <div id="newBestPill" class="new-best-pill">🎉 YANGI REKORD O‘RNATILDI!</div>
+      <h2 id="gameOverTitle" class="title" style="font-size: 2.2rem;">NATIJA TAYYOR</h2>
+      <p id="gameOverReason" class="subtitle">Barcha jonlar tugadi.</p>
+      <div class="stats-summary">
+        <div class="stat-box">
+          <div id="finalScore" class="num">0</div>
+          <div class="lbl">Yakuniy Ball</div>
+        </div>
+        <div class="stat-box">
+          <div id="finalBest" class="num">0</div>
+          <div class="lbl">Eng Yuqori Rekord</div>
+        </div>
+      </div>
+      <button id="restartBtn" class="btn-primary">QAYTA O‘YNASH</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const scoreEl = document.getElementById('scoreValue');
+      const bestEl = document.getElementById('bestValue');
+      const livesBox = document.getElementById('livesBox');
+      const lifeIcons = Array.from(livesBox.querySelectorAll('.life-icon'));
+
+      const startOverlay = document.getElementById('startOverlay');
+      const pauseOverlay = document.getElementById('pauseOverlay');
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+
+      const startBtn = document.getElementById('startBtn');
+      const resumeBtn = document.getElementById('resumeBtn');
+      const restartBtn = document.getElementById('restartBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const soundBtn = document.getElementById('soundBtn');
+
+      const newBestPill = document.getElementById('newBestPill');
+      const gameOverTitle = document.getElementById('gameOverTitle');
+      const gameOverReason = document.getElementById('gameOverReason');
+      const finalScoreEl = document.getElementById('finalScore');
+      const finalBestEl = document.getElementById('finalBest');
+      const toastEl = document.getElementById('toast');
+
+      const STORAGE_KEY = 'fruit_ninja_uz_best_v1';
+
+      let width = 0;
+      let height = 0;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      // O'yin holati
+      let state = 'MENU'; // MENU | PLAYING | PAUSED | GAMEOVER
+      let score = 0;
+      let bestScore = loadBestScore();
+      let lives = 3;
+      let soundEnabled = true;
+
+      // Vaqt va spawn boshqaruvi
+      let lastTime = 0;
+      let elapsed = 0;
+      let spawnTimer = 0;
+      let screenShake = 0;
+      let flashAlpha = 0;
+      let flashColor = '255,255,255';
+
+      // Tig' (blade) holati
+      let isPointerDown = false;
+      let bladePoints = []; // { x, y, time, speed }
+      let lastPointer = null;
+
+      // Obyektlar massivi
+      let entities = []; // mevalar va bombalar
+      let halves = []; // kesilgan yarim mevalar
+      let particles = []; // sharbat va uchqun zarralari
+      let popups = []; // kombo va ball yozuvlari
+
+      // Kombo hisoblagichi
+      let comboChain = [];
+      let comboResetTimer = 0;
+
+      // Meva turlari
+      const FRUIT_TYPES = [
+        {
+          name: 'Tarvuz',
+          radius: 42,
+          outer: '#238c3c',
+          rind: '#d8f3dc',
+          flesh: '#ff3b5c',
+          seed: '#1c1917',
+          points: 1
+        },
+        {
+          name: 'Apelsin',
+          radius: 34,
+          outer: '#ff7b00',
+          rind: '#ffe5b4',
+          flesh: '#ff9f1c',
+          seed: '#fff3d6',
+          points: 1
+        },
+        {
+          name: 'Olma',
+          radius: 33,
+          outer: '#e62e2d',
+          rind: '#fff1e6',
+          flesh: '#fff5cc',
+          seed: '#4a2511',
+          points: 1
+        },
+        {
+          name: 'Qulupnay',
+          radius: 29,
+          outer: '#ff2442',
+          rind: '#ffccd5',
+          flesh: '#ff758f',
+          seed: '#ffe66d',
+          points: 1
+        },
+        {
+          name: 'Ananas',
+          radius: 38,
+          outer: '#d98a14',
+          rind: '#fff099',
+          flesh: '#ffd12e',
+          seed: '#a86408',
+          points: 2
+        },
+        {
+          name: 'Kivi',
+          radius: 30,
+          outer: '#7c5233',
+          rind: '#d9f99d',
+          flesh: '#84cc16',
+          seed: '#1a2e05',
+          points: 1
+        }
+      ];
+
+      // Web Audio API ovoz sintezatori
+      let audioCtx = null;
+
+      function ensureAudio() {
+        if (!soundEnabled) return null;
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playSwipeSound(speed = 1) {
+        const ctxAudio = ensureAudio();
+        if (!ctxAudio) return;
+
+        const now = ctxAudio.currentTime;
+        const duration = 0.09;
+        const bufferSize = Math.floor(ctxAudio.sampleRate * duration);
+        const buffer = ctxAudio.createBuffer(1, bufferSize, ctxAudio.sampleRate);
+        const data = buffer.getChannelData(0);
+
+        for (let i = 0; i < bufferSize; i++) {
+          const env = Math.sin((i / bufferSize) * Math.PI);
+          data[i] = (Math.random() * 2 - 1) * env * 0.25;
+        }
+
+        const noise = ctxAudio.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = ctxAudio.createBiquadFilter();
+        filter.type = 'bandpass';
+        const baseFreq = Math.min(2400, Math.max(650, 800 + speed * 25));
+        filter.frequency.setValueAtTime(baseFreq, now);
+        filter.frequency.exponentialRampToValueAtTime(baseFreq * 1.6, now + duration);
+        filter.Q.value = 1.6;
+
+        const gain = ctxAudio.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.18, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctxAudio.destination);
+        noise.start(now);
+      }
+
+      function playSliceSound() {
+        const ctxAudio = ensureAudio();
+        if (!ctxAudio) return;
+
+        const now = ctxAudio.currentTime;
+
+        // Sharbatli kesish tovushi
+        const osc = ctxAudio.createOscillator();
+        const gain = ctxAudio.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(340 + Math.random() * 140, now);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.13);
+
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+        osc.connect(gain);
+        gain.connect(ctxAudio.destination);
+        osc.start(now);
+        osc.stop(now + 0.14);
+      }
+
+      function playComboSound(comboCount) {
+        const ctxAudio = ensureAudio();
+        if (!ctxAudio) return;
+
+        const now = ctxAudio.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        const count = Math.min(notes.length, Math.max(2, comboCount));
+
+        for (let i = 0; i < count; i++) {
+          const osc = ctxAudio.createOscillator();
+          const gain = ctxAudio.createGain();
+          osc.type = 'sine';
+          const start = now + i * 0.055;
+          osc.frequency.setValueAtTime(notes[i], start);
+
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.14, start + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
+
+          osc.connect(gain);
+          gain.connect(ctxAudio.destination);
+          osc.start(start);
+          osc.stop(start + 0.19);
+        }
+      }
+
+      function playMissSound() {
+        const ctxAudio = ensureAudio();
+        if (!ctxAudio) return;
+
+        const now = ctxAudio.currentTime;
+        const osc = ctxAudio.createOscillator();
+        const gain = ctxAudio.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(210, now);
+        osc.frequency.exponentialRampToValueAtTime(85, now + 0.24);
+
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+        osc.connect(gain);
+        gain.connect(ctxAudio.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      }
+
+      function playBombSound() {
+        const ctxAudio = ensureAudio();
+        if (!ctxAudio) return;
+
+        const now = ctxAudio.currentTime;
+        const duration = 0.55;
+        const bufferSize = Math.floor(ctxAudio.sampleRate * duration);
+        const buffer = ctxAudio.createBuffer(1, bufferSize, ctxAudio.sampleRate);
+        const data = buffer.getChannelData(0);
+
+        for (let i = 0; i < bufferSize; i++) {
+          const decay = Math.pow(1 - i / bufferSize, 1.8);
+          data[i] = (Math.random() * 2 - 1) * decay;
+        }
+
+        const noise = ctxAudio.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = ctxAudio.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(700, now);
+        filter.frequency.exponentialRampToValueAtTime(75, now + duration);
+
+        const gain = ctxAudio.createGain();
+        gain.gain.setValueAtTime(0.45, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctxAudio.destination);
+        noise.start(now);
+      }
+
+      function loadBestScore() {
+        try {
+          const val = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+          return Number.isFinite(val) && val > 0 ? val : 0;
+        } catch {
+          return 0;
+        }
+      }
+
+      function saveBestScore(val) {
+        try {
+          localStorage.setItem(STORAGE_KEY, String(val));
+        } catch {
+          // localStorage bloklangan bo'lsa jim o'tkazib yuborish
+        }
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          toastEl.classList.remove('show');
+        }, 1700);
+      }
+
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function updateHud() {
+        scoreEl.textContent = score;
+        bestEl.textContent = bestScore;
+        lifeIcons.forEach((icon, idx) => {
+          icon.classList.toggle('lost', idx >= lives);
+        });
+      }
+
+      function addScore(pts) {
+        score += pts;
+        if (score > bestScore) {
+          bestScore = score;
+          saveBestScore(bestScore);
+        }
+        updateHud();
+      }
+
+      function loseLife(reasonText) {
+        if (state !== 'PLAYING') return;
+        lives = Math.max(0, lives - 1);
+        updateHud();
+        playMissSound();
+        screenShake = Math.max(screenShake, 10);
+        flashColor = '255, 59, 48';
+        flashAlpha = 0.22;
+
+        if (lives <= 0) {
+          endGame('Barcha jonlar tugadi!', reasonText || 'Mevalarni o‘tkazib yubordingiz.');
+        }
+      }
+
+      function startGame() {
+        ensureAudio();
+        score = 0;
+        lives = 3;
+        elapsed = 0;
+        spawnTimer = 0.45;
+        screenShake = 0;
+        flashAlpha = 0;
+        entities = [];
+        halves = [];
+        particles = [];
+        popups = [];
+        comboChain = [];
+        comboResetTimer = 0;
+        bladePoints = [];
+
+        state = 'PLAYING';
+        newBestPill.classList.remove('show');
+        startOverlay.classList.add('hidden');
+        pauseOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        pauseBtn.textContent = '⏸';
+        updateHud();
+      }
+
+      function togglePause() {
+        if (state === 'PLAYING') {
+          state = 'PAUSED';
+          pauseOverlay.classList.remove('hidden');
+          pauseBtn.textContent = '▶';
+        } else if (state === 'PAUSED') {
+          state = 'PLAYING';
+          lastTime = performance.now();
+          pauseOverlay.classList.add('hidden');
+          pauseBtn.textContent = '⏸';
+        }
+      }
+
+      function endGame(titleText, reasonText, hitBomb = false) {
+        if (state === 'GAMEOVER') return;
+        state = 'GAMEOVER';
+        isPointerDown = false;
+        bladePoints = [];
+
+        const isNewBest = score > 0 && score >= bestScore;
+        newBestPill.classList.toggle('show', isNewBest);
+
+        gameOverBadge.textContent = hitBomb ? '💣 PORTLASH!' : '💔 O‘YIN TUGADI';
+        gameOverTitle.textContent = titleText || 'O‘YIN TUGADI';
+        gameOverReason.textContent = reasonText || 'Yana bir bor urinib ko‘ring!';
+        finalScoreEl.textContent = score;
+        finalBestEl.textContent = bestScore;
+
+        gameOverOverlay.classList.remove('hidden');
+      }
+
+      // Obyekt yaratish (meva yoki bomba)
+      function spawnWave() {
+        const difficulty = Math.min(1, elapsed / 75);
+        const minCount = 1;
+        const maxCount = difficulty > 0.65 ? 5 : difficulty > 0.3 ? 4 : 3;
+        const count = minCount + Math.floor(Math.random() * (maxCount - minCount + 1));
+
+        for (let i = 0; i < count; i++) {
+          const bombChance = 0.14 + difficulty * 0.14;
+          const isBomb = Math.random() < bombChance;
+
+          const margin = Math.min(110, width * 0.15);
+          const x = margin + Math.random() * Math.max(40, width - margin * 2);
+          const y = height + 48;
+
+          // Ekran balandligiga mos vertikal tezlik
+          const targetPeak = height * (0.16 + Math.random() * 0.34);
+          const gravity = 860 + difficulty * 180;
+          const vy = -Math.sqrt(2 * gravity * Math.max(160, height - targetPeak));
+
+          // Markazga yo'naltirilgan gorizontal tezlik
+          const centerBias = ((width * 0.5 - x) / Math.max(1, width * 0.5)) * 120;
+          const vx = centerBias + (Math.random() - 0.5) * 230;
+
+          if (isBomb) {
+            entities.push({
+              kind: 'bomb',
+              x,
+              y,
+              vx,
+              vy,
+              gravity,
+              radius: 34,
+              rotation: Math.random() * Math.PI * 2,
+              vr: (Math.random() - 0.5) * 4,
+              sliced: false,
+              fusePhase: Math.random() * Math.PI * 2
+            });
+          } else {
+            const type = FRUIT_TYPES[Math.floor(Math.random() * FRUIT_TYPES.length)];
+            entities.push({
+              kind: 'fruit',
+              type,
+              x,
+              y,
+              vx,
+              vy,
+              gravity,
+              radius: type.radius,
+              rotation: Math.random() * Math.PI * 2,
+              vr: (Math.random() - 0.5) * 5.2,
+              sliced: false,
+              wasAbove: false
+            });
+          }
+        }
+      }
+
+      function createJuiceBurst(x, y, color, count = 16) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 70 + Math.random() * 320;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 60,
+            radius: 2.5 + Math.random() * 5.5,
+            color,
+            alpha: 1,
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.8,
+            gravity: 680
+          });
+        }
+      }
+
+      function createFruitHalves(fruit, cutAngle) {
+        const perpX = -Math.sin(cutAngle);
+        const perpY = Math.cos(cutAngle);
+        const pushSpeed = 125;
+
+        [-1, 1].forEach((dir) => {
+          halves.push({
+            type: fruit.type,
+            side: dir,
+            x: fruit.x + perpX * dir * 8,
+            y: fruit.y + perpY * dir * 8,
+            vx: fruit.vx + perpX * dir * pushSpeed,
+            vy: fruit.vy + perpY * dir * pushSpeed - 40,
+            gravity: fruit.gravity * 1.05,
+            radius: fruit.radius,
+            rotation: fruit.rotation,
+            vr: fruit.vr + dir * 4.5,
+            cutAngle,
+            alpha: 1,
+            life: 1.2
+          });
+        });
+      }
+
+      function addPopup(x, y, text, color = '#ffd166', scale = 1) {
+        popups.push({
+          x,
+          y,
+          vy: -68,
+          text,
+          color,
+          scale,
+          alpha: 1,
+          life: 0.85,
+          maxLife: 0.85
+        });
+      }
+
+      function processCombo() {
+        const count = comboChain.length;
+        if (count >= 3) {
+          const bonus = count;
+          addScore(bonus);
+          playComboSound(count);
+
+          const last = comboChain[comboChain.length - 1];
+          const px = Math.min(width - 90, Math.max(90, last.x));
+          const py = Math.min(height - 90, Math.max(90, last.y - 24));
+          addPopup(px, py, `${count}x KOMBO! +${bonus}`, '#6ef7c4', 1.25);
+        }
+        comboChain = [];
+        comboResetTimer = 0;
+      }
+
+      function sliceEntity(ent, cutAngle) {
+        ent.sliced = true;
+
+        if (ent.kind === 'bomb') {
+          playBombSound();
+          screenShake = 24;
+          flashColor = '255, 220, 150';
+          flashAlpha = 0.78;
+          createJuiceBurst(ent.x, ent.y, '#ff9f1c', 28);
+          createJuiceBurst(ent.x, ent.y, '#ff3b30', 22);
+          endGame('BOMBANI KESDINGIZ!', 'Portlash sodir bo‘ldi va o‘yin yakunlandi.', true);
+          return;
+        }
+
+        const fType = ent.type;
+        addScore(fType.points);
+        playSliceSound();
+        createJuiceBurst(ent.x, ent.y, fType.flesh, 18);
+        createJuiceBurst(ent.x, ent.y, fType.outer, 8);
+        createFruitHalves(ent, cutAngle);
+
+        if (fType.points > 1) {
+          addPopup(ent.x, ent.y - 12, `+${fType.points}`, '#ffd166', 1.0);
+        }
+
+        comboChain.push({ x: ent.x, y: ent.y, time: performance.now() });
+        comboResetTimer = 0.24;
+      }
+
+      // Kesish chizig'ining doira bilan kesishishini tekshirish
+      function segmentCircleIntersect(x1, y1, x2, y2, cx, cy, r) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) {
+          return Math.hypot(cx - x1, cy - y1) <= r;
+        }
+        let t = ((cx - x1) * dx + (cy - y1) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        const closestX = x1 + t * dx;
+        const closestY = y1 + t * dy;
+        return Math.hypot(cx - closestX, cy - closestY) <= r;
+      }
+
+      function checkBladeCollisions(x1, y1, x2, y2) {
+        if (state !== 'PLAYING') return;
+        const cutAngle = Math.atan2(y2 - y1, x2 - x1);
+
+        for (let i = 0; i < entities.length; i++) {
+          const ent = entities[i];
+          if (ent.sliced) continue;
+          if (segmentCircleIntersect(x1, y1, x2, y2, ent.x, ent.y, ent.radius * 0.92)) {
+            sliceEntity(ent, cutAngle);
+            if (state !== 'PLAYING') return;
+          }
+        }
+      }
+
+      // Kiritish hodisalari (Sichqoncha + Sensorli ekran)
+      function getPointerPos(e) {
+        if (e.touches && e.touches.length > 0) {
+          return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }
+        if (e.changedTouches && e.changedTouches.length > 0) {
+          return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+        }
+        return { x: e.clientX, y: e.clientY };
+      }
+
+      function onPointerDown(e) {
+        ensureAudio();
+        const pos = getPointerPos(e);
+        isPointerDown = true;
+        lastPointer = pos;
+        bladePoints = [{ x: pos.x, y: pos.y, time: performance.now() }];
+      }
+
+      function onPointerMove(e) {
+        if (!isPointerDown) return;
+        const pos = getPointerPos(e);
+        const now = performance.now();
+
+        if (lastPointer) {
+          const dist = Math.hypot(pos.x - lastPointer.x, pos.y - lastPointer.y);
+          if (dist > 3) {
+            if (dist > 28 && Math.random() < 0.25) {
+              playSwipeSound(dist);
+            }
+            checkBladeCollisions(lastPointer.x, lastPointer.y, pos.x, pos.y);
+            bladePoints.push({ x: pos.x, y: pos.y, time: now });
+            lastPointer = pos;
+          }
+        } else {
+          lastPointer = pos;
+          bladePoints.push({ x: pos.x, y: pos.y, time: now });
+        }
+      }
+
+      function onPointerUp() {
+        isPointerDown = false;
+        lastPointer = null;
+      }
+
+      // Yangilash sikli
+      function update(dt) {
+        if (state === 'PAUSED') return;
+
+        if (screenShake > 0) {
+          screenShake = Math.max(0, screenShake - dt * 55);
+        }
+        if (flashAlpha > 0) {
+          flashAlpha = Math.max(0, flashAlpha - dt * 1.6);
+        }
+
+        // Tig' izini tozalash
+        const now = performance.now();
+        bladePoints = bladePoints.filter((pt) => now - pt.time < 130);
+
+        // Kombo taymeri
+        if (comboChain.length > 0) {
+          comboResetTimer -= dt;
+          if (comboResetTimer <= 0) {
+            processCombo();
+          }
+        }
+
+        // O'yin davomida meva/bomba chiqarish
+        if (state === 'PLAYING') {
+          elapsed += dt;
+          spawnTimer -= dt;
+          if (spawnTimer <= 0) {
+            spawnWave();
+            const difficulty = Math.min(1, elapsed / 75);
+            spawnTimer = Math.max(0.68, 1.55 - difficulty * 0.72) + Math.random() * 0.35;
+          }
+        }
+
+        // Obyektlarni yangilash
+        for (let i = entities.length - 1; i >= 0; i--) {
+          const ent = entities[i];
+          ent.x += ent.vx * dt;
+          ent.y += ent.vy * dt;
+          ent.vy += ent.gravity * dt;
+          ent.rotation += ent.vr * dt;
+
+          if (ent.kind === 'fruit' && ent.y < height - 40) {
+            ent.wasAbove = true;
+          }
+
+          // Yon devorlardan yengil qaytish
+          if (ent.x < ent.radius + 12) {
+            ent.x = ent.radius + 12;
+            ent.vx = Math.abs(ent.vx) * 0.75;
+          } else if (ent.x > width - ent.radius - 12) {
+            ent.x = width - ent.radius - 12;
+            ent.vx = -Math.abs(ent.vx) * 0.75;
+          }
+
+          // Pastga tushib ketganda
+          if (ent.y > height + 90 && ent.vy > 0) {
+            if (
+              state === 'PLAYING' &&
+              ent.kind === 'fruit' &&
+              !ent.sliced &&
+              ent.wasAbove
+            ) {
+              loseLife(`${ent.type.name} kesilmasdan tushib ketdi!`);
+            }
+            entities.splice(i, 1);
+          } else if (ent.sliced) {
+            entities.splice(i, 1);
+          }
+        }
+
+        // Kesilgan yarim mevalar
+        for (let i = halves.length - 1; i >= 0; i--) {
+          const h = halves[i];
+          h.x += h.vx * dt;
+          h.y += h.vy * dt;
+          h.vy += h.gravity * dt;
+          h.rotation += h.vr * dt;
+          h.life -= dt;
+          if (h.life < 0.35) {
+            h.alpha = Math.max(0, h.life / 0.35);
+          }
+          if (h.y > height + 110 || h.life <= 0) {
+            halves.splice(i, 1);
+          }
+        }
+
+        // Zarralar
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += p.gravity * dt;
+          p.life -= dt;
+          p.alpha = Math.max(0, p.life / p.maxLife);
+          if (p.life <= 0) {
+            particles.splice(i, 1);
+          }
+        }
+
+        // Matnli popuplar
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const pop = popups[i];
+          pop.y += pop.vy * dt;
+          pop.vy *= 0.95;
+          pop.life -= dt;
+          pop.alpha = Math.max(0, pop.life / pop.maxLife);
+          if (pop.life <= 0) {
+            popups.splice(i, 1);
+          }
+        }
+      }
+
+      // Chizish funksiyalari
+      function drawBackground() {
+        const grad = ctx.createRadialGradient(
+          width * 0.5,
+          height * 0.42,
+          40,
+          width * 0.5,
+          height * 0.5,
+          Math.max(width, height) * 0.82
+        );
+        grad.addColorStop(0, '#3a1d0f');
+        grad.addColorStop(0.55, '#211008');
+        grad.addColorStop(1, '#110704');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Yog'och taxta chiziqlari (yengil tekstura)
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 195, 120, 0.035)';
+        ctx.lineWidth = 2;
+        const step = 64;
+        for (let x = (width % step) / 2; x < width; x += step) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, height);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawFruit(fruit) {
+        const t = fruit.type;
+        ctx.save();
+        ctx.translate(fruit.x, fruit.y);
+        ctx.rotate(fruit.rotation);
+
+        // Soya
+        ctx.beginPath();
+        ctx.arc(4, 8, t.radius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.fill();
+
+        // Tashqi qobiq
+        ctx.beginPath();
+        ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+        ctx.fillStyle = t.outer;
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.stroke();
+
+        // Ichki naqsh / chiziqlar
+        if (t.name === 'Tarvuz') {
+          ctx.strokeStyle = '#134e22';
+          ctx.lineWidth = 3.5;
+          for (let a = 0; a < Math.PI * 2; a += Math.PI / 3) {
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * 10, Math.sin(a) * 10);
+            ctx.quadraticCurveTo(
+              Math.cos(a + 0.25) * (t.radius * 0.6),
+              Math.sin(a + 0.25) * (t.radius * 0.6),
+              Math.cos(a) * (t.radius - 3),
+              Math.sin(a) * (t.radius - 3)
+            );
+            ctx.stroke();
+          }
+        } else if (t.name === 'Ananas') {
+          ctx.strokeStyle = 'rgba(92, 48, 0, 0.45)';
+          ctx.lineWidth = 2;
+          for (let i = -t.radius; i <= t.radius; i += 14) {
+            ctx.beginPath();
+            ctx.moveTo(i, -t.radius);
+            ctx.lineTo(i + 18, t.radius);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(i, -t.radius);
+            ctx.lineTo(i - 18, t.radius);
+            ctx.stroke();
+          }
+        }
+
+        // Yaltiroq nuqta
+        ctx.beginPath();
+        ctx.ellipse(-t.radius * 0.32, -t.radius * 0.34, t.radius * 0.22, t.radius * 0.12, -0.6, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawBomb(bomb) {
+        ctx.save();
+        ctx.translate(bomb.x, bomb.y);
+        ctx.rotate(bomb.rotation);
+
+        // Xavfli qizil nur
+        const pulse = 0.55 + 0.45 * Math.sin(performance.now() * 0.012 + bomb.fusePhase);
+        const aura = ctx.createRadialGradient(0, 0, bomb.radius * 0.4, 0, 0, bomb.radius * 1.65);
+        aura.addColorStop(0, `rgba(255, 69, 30, ${0.28 * pulse})`);
+        aura.addColorStop(1, 'rgba(255, 69, 30, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, bomb.radius * 1.65, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bomba korpusi
+        const bodyGrad = ctx.createRadialGradient(-10, -10, 4, 0, 0, bomb.radius);
+        bodyGrad.addColorStop(0, '#4a4e58');
+        bodyGrad.addColorStop(0.55, '#1d1f24');
+        bodyGrad.addColorStop(1, '#090a0d');
+
+        ctx.beginPath();
+        ctx.arc(0, 0, bomb.radius, 0, Math.PI * 2);
+        ctx.fillStyle = bodyGrad;
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#ff5238';
+        ctx.stroke();
+
+        // Pilik qismi
+        ctx.fillStyle = '#34373f';
+        ctx.fillRect(-7, -bomb.radius - 8, 14, 10);
+
+        // Pilik ipi
+        ctx.strokeStyle = '#d6c7a1';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, -bomb.radius - 8);
+        ctx.quadraticCurveTo(10, -bomb.radius - 20, 18, -bomb.radius - 14);
+        ctx.stroke();
+
+        // Uchqun
+        const sparkX = 18;
+        const sparkY = -bomb.radius - 14;
+        ctx.beginPath();
+        ctx.arc(sparkX, sparkY, 5 + pulse * 4, 0, Math.PI * 2);
+        ctx.fillStyle = pulse > 0.5 ? '#ffe066' : '#ff7b00';
+        ctx.fill();
+
+        // X belgisi
+        ctx.strokeStyle = '#ff4d36';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        const s = 10;
+        ctx.beginPath();
+        ctx.moveTo(-s, -s);
+        ctx.lineTo(s, s);
+        ctx.moveTo(s, -s);
+        ctx.lineTo(-s, s);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawHalfFruit(h) {
+        const t = h.type;
+        ctx.save();
+        ctx.globalAlpha = h.alpha;
+        ctx.translate(h.x, h.y);
+        ctx.rotate(h.cutAngle);
+
+        // Yarim aylana
+        ctx.beginPath();
+        if (h.side < 0) {
+          ctx.arc(0, 0, t.radius, Math.PI * 0.5, Math.PI * 1.5);
+        } else {
+          ctx.arc(0, 0, t.radius, -Math.PI * 0.5, Math.PI * 0.5);
+        }
+        ctx.closePath();
+        ctx.fillStyle = t.outer;
+        ctx.fill();
+
+        // Ichki kesma yuzasi
+        ctx.beginPath();
+        if (h.side < 0) {
+          ctx.arc(0, 0, t.radius * 0.84, Math.PI * 0.5, Math.PI * 1.5);
+        } else {
+          ctx.arc(0, 0, t.radius * 0.84, -Math.PI * 0.5, Math.PI * 0.5);
+        }
+        ctx.closePath();
+        ctx.fillStyle = t.flesh;
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawBlade() {
+        if (bladePoints.length < 2) return;
+        const now = performance.now();
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        for (let i = 1; i < bladePoints.length; i++) {
+          const p0 = bladePoints[i - 1];
+          const p1 = bladePoints[i];
+          const age = now - p1.time;
+          const lifeRatio = Math.max(0, 1 - age / 130);
+          const prog = i / bladePoints.length;
+
+          // Tashqi nur
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.strokeStyle = `rgba(125, 226, 255, ${lifeRatio * prog * 0.45})`;
+          ctx.lineWidth = Math.max(2, prog * lifeRatio * 18);
+          ctx.stroke();
+
+          // Ichki oq tig'
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${lifeRatio * prog * 0.95})`;
+          ctx.lineWidth = Math.max(1.5, prog * lifeRatio * 7);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawParticlesAndPopups() {
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          ctx.fillStyle = p.color;
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (let i = 0; i < popups.length; i++) {
+          const pop = popups[i];
+          ctx.save();
+          ctx.globalAlpha = pop.alpha;
+          ctx.font = `900 ${Math.round(22 * pop.scale)}px 'Segoe UI', system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+          ctx.strokeText(pop.text, pop.x, pop.y);
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, pop.x, pop.y);
+          ctx.restore();
+        }
+      }
+
+      function render() {
+        ctx.save();
+        if (screenShake > 0) {
+          const sx = (Math.random() - 0.5) * screenShake;
+          const sy = (Math.random() - 0.5) * screenShake;
+          ctx.translate(sx, sy);
+        }
+
+        drawBackground();
+
+        for (let i = 0; i < halves.length; i++) {
+          drawHalfFruit(halves[i]);
+        }
+
+        for (let i = 0; i < entities.length; i++) {
+          const ent = entities[i];
+          if (ent.kind === 'bomb') {
+            drawBomb(ent);
+          } else {
+            drawFruit(ent);
+          }
+        }
+
+        drawParticlesAndPopups();
+        drawBlade();
+
+        if (flashAlpha > 0) {
+          ctx.fillStyle = `rgba(${flashColor}, ${flashAlpha})`;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        ctx.restore();
+      }
+
+      function loop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const rawDt = (timestamp - lastTime) / 1000;
+        lastTime = timestamp;
+        const dt = Math.min(rawDt, 0.05);
+
+        update(dt);
+        render();
+
+        requestAnimationFrame(loop);
+      }
+
+      // Tugmalar va klaviatura yorliqlari
+      startBtn.addEventListener('click', startGame);
+      resumeBtn.addEventListener('click', togglePause);
+      restartBtn.addEventListener('click', startGame);
+      pauseBtn.addEventListener('click', () => {
+        if (state === 'PLAYING' || state === 'PAUSED') {
+          togglePause();
+        }
+      });
+
+      soundBtn.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
+        if (soundEnabled) ensureAudio();
+        showToast(soundEnabled ? 'Ovoz yoqildi' : 'Ovoz o‘chirildi');
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+          if (state === 'PLAYING' || state === 'PAUSED') {
+            togglePause();
+          }
+        } else if (e.key === 'm' || e.key === 'M') {
+          soundBtn.click();
+        } else if (e.key === 'Enter' && state !== 'PLAYING' && state !== 'PAUSED') {
+          startGame();
+        }
+      });
+
+      window.addEventListener('mousedown', onPointerDown);
+      window.addEventListener('mousemove', onPointerMove);
+      window.addEventListener('mouseup', onPointerUp);
+
+      window.addEventListener('touchstart', onPointerDown, { passive: true });
+      window.addEventListener('touchmove', onPointerMove, { passive: true });
+      window.addEventListener('touchend', onPointerUp, { passive: true });
+      window.addEventListener('touchcancel', onPointerUp, { passive: true });
+
+      window.addEventListener('resize', resize);
+
+      // Boshlang'ich sozlash
+      resize();
+      updateHud();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
